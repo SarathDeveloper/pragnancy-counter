@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#fff7f5" />
+  <title>Pregnancy Day Counter</title>
+  <style>
+    :root { color-scheme: light; --ink:#342b35; --muted:#817783; --pink:#c85e83; --pink-dark:#a94369; --soft:#fff0f4; --line:#f1dce4; --green:#3b8b70; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; padding:28px 16px; display:grid; place-items:center; font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:var(--ink); background:linear-gradient(145deg,#fff8f5,#fceef4 58%,#f8f3ff); }
+    .app { width:min(100%,560px); }
+    .card { background:rgba(255,255,255,.94); border:1px solid rgba(255,255,255,.9); border-radius:26px; padding:clamp(22px,5vw,34px); box-shadow:0 18px 55px rgba(116,66,91,.12); }
+    .eyebrow { color:var(--pink-dark); text-transform:uppercase; letter-spacing:.15em; font-size:11px; font-weight:800; text-align:center; }
+    h1 { text-align:center; margin:9px 0 5px; font-size:clamp(25px,6vw,34px); letter-spacing:-.04em; }
+    .sub { text-align:center; color:var(--muted); margin:0 0 25px; font-size:14px; }
+    .main-count { text-align:center; background:var(--soft); border:1px solid var(--line); border-radius:21px; padding:22px 12px 19px; }
+    .main-count .label { color:var(--pink-dark); font-size:12px; font-weight:750; text-transform:uppercase; letter-spacing:.1em; }
+    .weeks { font-size:clamp(43px,12vw,62px); line-height:1.12; letter-spacing:-.06em; font-weight:850; margin:8px 0 4px; color:var(--pink-dark); font-variant-numeric:tabular-nums; }
+    .weeks-caption { color:var(--muted); font-size:14px; }
+    .stats { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:15px 0 22px; }
+    .stat { border:1px solid #eee7eb; border-radius:16px; padding:16px 12px; text-align:center; background:#fff; }
+    .stat strong { display:block; font-size:clamp(25px,7vw,32px); letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+    .stat span { display:block; color:var(--muted); font-size:12px; margin-top:4px; }
+    .progress-head { display:flex; justify-content:space-between; gap:10px; color:var(--muted); font-size:12px; margin-bottom:9px; }
+    .track { height:10px; border-radius:99px; overflow:hidden; background:#f3e8ed; }
+    .fill { height:100%; width:0; border-radius:99px; background:linear-gradient(90deg,#e99ab4,#bd527d); transition:width .3s ease; }
+    .dates { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:22px; }
+    .date-box { padding:13px 14px; background:#fcfafb; border-radius:14px; border:1px solid #f0e9ed; }
+    .date-box small { display:block; color:var(--muted); font-size:11px; margin-bottom:5px; }
+    .date-box b { font-size:14px; }
+    .today { margin-top:18px; text-align:center; color:var(--muted); font-size:12px; }
+    .note { margin:16px 4px 0; text-align:center; color:#817783; font-size:11px; line-height:1.55; }
+    @media(max-width:380px) { .stats,.dates { gap:8px; } .stat { padding:13px 8px; } }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="card" aria-live="polite">
+      <div class="eyebrow">Your pregnancy journey</div>
+      <h1>Baby Day Counter ♡</h1>
+      <p class="sub">One day at a time, one milestone closer.</p>
+
+      <div class="main-count">
+        <div class="label">Pregnancy progress</div>
+        <div class="weeks" id="gestation">—</div>
+        <div class="weeks-caption" id="week-caption">Calculating your pregnancy week…</div>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><strong id="days-passed">—</strong><span>Pregnancy days completed</span></div>
+        <div class="stat"><strong id="days-left">—</strong><span>Days until due date</span></div>
+      </div>
+
+      <div class="progress-head"><span>Journey to your due date</span><strong id="percent">—</strong></div>
+      <div class="track" role="progressbar" aria-label="Pregnancy progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress"><div class="fill" id="fill"></div></div>
+
+      <div class="dates">
+        <div class="date-box"><small>Last menstrual period (LMP)</small><b>20 September 2026</b></div>
+        <div class="date-box"><small>Estimated due date (EDD)</small><b>27 June 2027</b></div>
+      </div>
+      <div class="today" id="today">Today: —</div>
+    </section>
+    <p class="note">This counter uses the LMP date entered above (20 Sep 2026). Your clinician may adjust pregnancy dating based on ultrasound findings. The due date is an estimate, not a guaranteed delivery date.</p>
+  </main>
+
+  <script>
+    // Pregnancy dates supplied by the user.
+    const LMP = new Date(2026, 8, 20); // 20 September 2026
+    const EDD = new Date(2027, 5, 27); // 27 June 2027
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const dateOnly = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const daysBetween = (a, b) => Math.round((dateOnly(b) - dateOnly(a)) / DAY_MS);
+    const formatDate = d => new Intl.DateTimeFormat('en-IN', { day:'numeric', month:'long', year:'numeric' }).format(d);
+
+    function updateCounter() {
+      const today = dateOnly(new Date());
+      const passed = daysBetween(LMP, today);
+      const remaining = daysBetween(today, EDD);
+      const weeks = Math.floor(passed / 7);
+      const days = ((passed % 7) + 7) % 7;
+      const progress = Math.max(0, Math.min(100, (passed / 280) * 100));
+
+      document.getElementById('gestation').textContent = passed < 0 ? 'Not started' : `${weeks}w ${days}d`;
+      document.getElementById('week-caption').textContent = passed < 0
+        ? 'The LMP date is in the future.'
+        : `You are in pregnancy week ${weeks + 1}`;
+      document.getElementById('days-passed').textContent = Math.max(0, passed).toLocaleString('en-IN');
+      document.getElementById('days-left').textContent = Math.max(0, remaining).toLocaleString('en-IN');
+      document.getElementById('percent').textContent = `${progress.toFixed(1)}%`;
+      document.getElementById('fill').style.width = `${progress}%`;
+      document.getElementById('progress').setAttribute('aria-valuenow', progress.toFixed(1));
+      document.getElementById('today').textContent = `Today: ${formatDate(today)}`;
+    }
+    updateCounter();
+    // Refresh at the next local day so the counter stays current if the page remains open.
+    const now = new Date();
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    setTimeout(() => { updateCounter(); setInterval(updateCounter, DAY_MS); }, nextMidnight - now);
+  </script>
+</body>
+</html>
