@@ -2,13 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#fff7f5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Baby Counter" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
   <title>Pregnancy Day Counter</title>
   <style>
     :root { color-scheme: light; --ink:#342b35; --muted:#817783; --pink:#c85e83; --pink-dark:#a94369; --soft:#fff0f4; --line:#f1dce4; --green:#3b8b70; }
     * { box-sizing:border-box; }
-    body { margin:0; min-height:100vh; padding:28px 16px; display:grid; place-items:center; font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:var(--ink); background:linear-gradient(145deg,#fff8f5,#fceef4 58%,#f8f3ff); }
+    body { margin:0; min-height:100vh; min-height:100dvh; padding:max(28px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left)); display:grid; place-items:center; font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:var(--ink); background:linear-gradient(145deg,#fff8f5,#fceef4 58%,#f8f3ff); }
     .app { width:min(100%,560px); }
     .card { background:rgba(255,255,255,.94); border:1px solid rgba(255,255,255,.9); border-radius:26px; padding:clamp(22px,5vw,34px); box-shadow:0 18px 55px rgba(116,66,91,.12); }
     .eyebrow { color:var(--pink-dark); text-transform:uppercase; letter-spacing:.15em; font-size:11px; font-weight:800; text-align:center; }
@@ -31,6 +39,9 @@
     .date-box b { font-size:14px; }
     .today { margin-top:18px; text-align:center; color:var(--muted); font-size:12px; }
     .note { margin:16px 4px 0; text-align:center; color:#817783; font-size:11px; line-height:1.55; }
+    .install-wrap { margin-top:14px; text-align:center; }
+    .install-btn { appearance:none; border:1px solid var(--line); background:rgba(255,255,255,.92); color:var(--pink-dark); font:inherit; font-size:13px; font-weight:700; padding:10px 18px; border-radius:999px; cursor:pointer; box-shadow:0 6px 18px rgba(116,66,91,.08); }
+    .install-btn:active { transform:scale(.98); }
     @media(max-width:380px) { .stats,.dates { gap:8px; } .stat { padding:13px 8px; } }
   </style>
 </head>
@@ -62,6 +73,9 @@
       <div class="today" id="today">Today: —</div>
     </section>
     <p class="note">This counter uses the LMP date entered above (20 Sep 2026). Your clinician may adjust pregnancy dating based on ultrasound findings. The due date is an estimate, not a guaranteed delivery date.</p>
+    <div class="install-wrap" id="install-wrap" hidden>
+      <button class="install-btn" id="install-btn" type="button">Add to Home Screen</button>
+    </div>
   </main>
 
   <script>
@@ -97,6 +111,37 @@
     const now = new Date();
     const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     setTimeout(() => { updateCounter(); setInterval(updateCounter, DAY_MS); }, nextMidnight - now);
+
+    // Refresh when reopened from Home Screen after being suspended overnight.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') updateCounter();
+    });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
+    }
+
+    let deferredPrompt = null;
+    const installWrap = document.getElementById('install-wrap');
+    const installBtn = document.getElementById('install-btn');
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      deferredPrompt = event;
+      installWrap.hidden = false;
+    });
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installWrap.hidden = true;
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredPrompt = null;
+      installWrap.hidden = true;
+    });
   </script>
 </body>
 </html>
